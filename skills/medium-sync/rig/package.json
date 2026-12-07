@@ -1,0 +1,17 @@
+{
+  "name": "medium-import-rig",
+  "version": "1.0.0",
+  "description": "Chrome/CDP scripts that import blog posts into Medium and repair what the importer drops.",
+  "main": "drive.mjs",
+  "scripts": {
+    "drive": "node drive.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "puppeteer-core": "^25.5.0"
+  },
+  "private": true
+}

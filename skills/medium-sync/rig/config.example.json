@@ -1,0 +1,12 @@
+{
+  "blogOrigin": "{{BLOG_ORIGIN}}",
+  "postPath": "/blog/{slug}",
+  "publicationName": "{{PUBLICATION_NAME}}",
+  "publicationSlug": "{{PUBLICATION_SLUG}}",
+  "titleSuffix": "{{TITLE_SUFFIX}}",
+  "contactEmail": null,
+  "skipLines": [],
+  "cardAspect": 1.905,
+  "cdpPort": 9251,
+  "postsFile": "posts.json"
+}
