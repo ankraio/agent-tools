@@ -19,10 +19,6 @@ Always call `run.sh` by its full path in this skill's directory (Claude Code
 shows the skill's base directory when it loads the skill). It changes into its
 own directory to find `manifests/`, so it works from any working directory.
 
-Without kubectl access to the cluster, apply the same manifests in the same order
-through whatever API your platform offers, and read the same log markers out of
-the job pods. The rest of this file assumes kubectl.
-
 ## Before you run it
 
 1. **Confirm the target.** Run `kubectl config current-context` and make sure it
