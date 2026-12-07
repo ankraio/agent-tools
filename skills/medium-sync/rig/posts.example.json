@@ -1,0 +1,11 @@
+{
+  "hello-world": {
+    "id": "a1b2c3d4e5f6",
+    "title": "Hello, World",
+    "url": "https://medium.com/example-publication/hello-world-a1b2c3d4e5f6"
+  },
+  "second-post": {
+    "id": "f6e5d4c3b2a1",
+    "title": "A Second Post That Is Still a Draft"
+  }
+}

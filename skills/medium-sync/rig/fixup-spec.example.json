@@ -1,0 +1,46 @@
+{
+  "hello-world": {
+    "id": "a1b2c3d4e5f6",
+    "segments": [
+      {
+        "type": "image",
+        "anchor": "Here is the dashboard after the first run",
+        "file": "imgs/dashboard.png"
+      },
+      {
+        "type": "image",
+        "anchor": "Here is the dashboard after the first run",
+        "file": "imgs/dashboard-detail.png",
+        "afterFigures": true
+      },
+      {
+        "type": "image",
+        "anchor": "The latency chart below shows",
+        "file": "charts/hello-world-0.png"
+      },
+      {
+        "type": "para",
+        "anchor": "That is the whole setup.",
+        "probe": "Prefer the short version",
+        "text": "Prefer the short version? See https://blog.example.com/blog/hello-world-short"
+      },
+      {
+        "type": "code",
+        "anchor": "The output looks like this:",
+        "probe": "3 passed, 0 failed",
+        "code": "running 3 checks\n3 passed, 0 failed"
+      }
+    ]
+  },
+  "hello-world-round2": {
+    "id": "a1b2c3d4e5f6",
+    "segments": [
+      {
+        "type": "image",
+        "anchor": "Here is the dashboard after the first run",
+        "file": "imgs/dashboard.png",
+        "force": true
+      }
+    ]
+  }
+}
