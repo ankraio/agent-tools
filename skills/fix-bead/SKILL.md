@@ -26,7 +26,7 @@ description: Take a single bead (a beads issue id, such as acme-a3f8) from open 
 | `{{REVIEW_STATUS}}` | The bd status that means "a PR is open". A custom status must be defined first, see the README | `in_review` |
 | `{{NEEDS_HUMAN_LABEL}}` | Label for a bead that is waiting on a person | `needs-human` |
 | `{{BEAD_CLOSER}}` | Who or what closes a bead once its PR merges, as a noun phrase | `the person who merges the PR` or `a scheduled sweep of merged PRs` |
-| `{{LINT_WAIT_CMD}}` | Command that blocks until this machine may start a lint or typecheck. Optional, see step 5 | `lint-slot-status.sh --wait` |
+| `{{LINT_WAIT_CMD}}` | Command that blocks until this machine may start a lint or typecheck. Optional, see step 5 | `~/.claude/hooks/lint-slot-status.sh --wait` |
 
 Most placeholders occur more than once. If several agents never share one
 machine, delete the "One lint at a time" bullet in step 5. If you would rather
@@ -137,8 +137,8 @@ machine can see.
 Then answer three questions honestly:
 
 1. **Is this a decision or a change?** A bead whose title or body asks to
-   *decide*, *design*, *evaluate* or *investigate whether*, or that says PRODUCT
-   DECISION, HUMAN-MERGE or needs sign-off, is not yours. Report `needs_human`.
+   *decide*, *design*, *evaluate* or *investigate whether*, or that asks for a
+   product decision, a person's merge or a sign-off, is not yours. Report `needs_human`.
 2. **Does it define done?** If you cannot state what a reviewer would check to
    agree it is fixed, you cannot verify your own work. Report `needs_human` and
    say what is missing.
@@ -240,7 +240,7 @@ genuinely cannot express a targeted check.
   every other agent and the person at the keyboard. Waiting several minutes is
   expected behaviour, not a fault. A lint that runs in a container counts too.
   *(Optional. `hooks/resource-guards/` in the agent-tools repo this skill comes
-  from provides `lint-slot-status.sh`, and `lint-slot-status.sh --wait` blocks until no other
+  from installs `~/.claude/hooks/lint-slot-status.sh`, and running it with `--wait` blocks until no other
   lint or typecheck is running on the machine. Delete this bullet if only one
   agent ever works on a machine.)*
 
@@ -313,8 +313,9 @@ The body also says what changed and why, how you verified it (including the line
 from step 1 on whether it reproduced), and what a reviewer should look at
 hardest. If the fix builds on a cause or a diagnosis that came from a bead other
 than the one it delivers, name that bead on a separate line that is clearly not
-the cite line, such as `Relied-on: acme-b7c1`. If that diagnosis is later found
-wrong, the line is how someone finds the fixes built on it and checks them again.
+the cite line, such as `Relied-on: acme-b7c1`. This is optional and nothing in
+beads reads it, but if that diagnosis is later found wrong, a search of PR
+bodies for the bead id finds the fixes built on it so they can be checked again.
 It never counts as delivery.
 
 If the change touches something on pr-shepherd's risk list (schema migrations,
@@ -329,7 +330,7 @@ Record the PR on the bead as a **full URL**. This is the other half of the link:
 ```
 
 Automatic closing needs the link in both directions, and in practice exactly one
-of them gets done. A sweep of one tracker once found 263 beads parked in review
+of them gets done. A sweep of one tracker once found a few hundred beads parked in review
 whose PRs had merged, some months earlier, all for want of this one comment. A
 short `<repo>#<n>` reference resolves only where the tooling already knows that
 repo, which makes closure depend on each person's local setup. Use the URL.

@@ -105,8 +105,8 @@ cited.
 **The lint wait.** If several agents share one machine, two concurrent lints or
 typechecks will saturate it. `{{LINT_WAIT_CMD}}` is whatever blocks until the
 machine is clear. [`hooks/resource-guards/`](../../hooks/resource-guards/) in
-this repo ships `lint-slot-status.sh`, and `lint-slot-status.sh --wait` does
-exactly that. If only one agent ever runs per machine, delete that bullet.
+this repo installs `~/.claude/hooks/lint-slot-status.sh`, and running it with
+`--wait` does exactly that. If only one agent ever runs per machine, delete that bullet.
 
 **The repo map** is optional. It helps the agent route a bead that names a
 subsystem but no file. Keep it to stable facts (which repo owns what), because a
