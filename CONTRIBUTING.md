@@ -38,10 +38,14 @@ for them.
 4. **Grep for leaks before you open the PR:**
 
    ```bash
-   grep -rniE 'ankra|ankraio|internal-hostname|#our-slack-channels' .
+   LEAKS='your-org|your-product|internal-hostname|#your-chat-channel|tracker-id-prefix-'
+   grep -rniE "$LEAKS" --exclude-dir=.git .
    ```
 
-   Extend that pattern with whatever your tool touched. It should print nothing.
+   Put your own org and product names, repo names, internal hostnames, chat
+   channels, tracker id prefix and staff names in that pattern, and extend it
+   with whatever your tool touched. It should print nothing except this repo's
+   own clone URL and the copyright line in `LICENSE`.
 5. **Check the placeholders resolve.** Run the tool's own placeholder check if it
    has one, and confirm a fully configured copy installs cleanly. It is easy to
    write a guard that the tool's own documentation trips over forever.
