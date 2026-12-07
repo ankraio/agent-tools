@@ -18,8 +18,12 @@ The skill runs a loop that does not stop until all of these hold **for the
 latest pushed commit**:
 
 1. **No conflicts.** Resolved by merging the default branch (merge, never rebase,
-   because force-push is banned), including the two-migration-heads case.
-2. **CI green.** Watches `gh pr checks`, reads failing job logs, and checks
+   because force-push is banned), including the two-migration-heads case and
+   generated files. After any merge of the default branch it runs the tests the
+   merge brought in before pushing.
+2. **CI green.** Watches `gh pr checks` and acts on the first failed check
+   instead of waiting for the slowest one, reads failing job logs, never reports
+   a new head as "pending" without the previous run's failures, and checks
    whether the plain default branch already reproduces a failure before blaming
    the PR.
 3. **Un-drafted.** `gh pr ready`, done early rather than last, because automated
@@ -28,11 +32,20 @@ latest pushed commit**:
 4. **Every review finding addressed.** Each finding ends as a pushed fix or a
    reply explaining why not, and nothing dangles. The skill bounds its wait for
    the review, reads the reviewed-commit footer rather than waiting for a comment
-   that is edited in place, and reports plainly when no review posted at all.
+   that is edited in place, distrusts the reviewer's check row, and reports
+   plainly when no review posted at all. Then it resolves every answered thread,
+   because a reply does not resolve one.
+5. **Changelog settled.** In the repos you name, the PR body carries a
+   `Changelog:` line that points at the entry or says why there is none.
 
-Then it merges by default, watches the default branch's own CI on the merge
-commit, and reports the outcome: check status, merge decision, conflicts
-resolved, and a finding-by-finding table.
+Before a PR opens, it keeps stacks at most two levels deep, records every
+prerequisite PR on a `Depends-on:` line, and checks whether other open PRs of the
+same feature touch the same files.
+
+Then it merges by default (through the merge queue when the repo has one, and
+never around it), watches the default branch's own CI on the merge commit, and
+reports the outcome: check status, merge decision, conflicts resolved, and a
+finding-by-finding table.
 
 ## What it will not do
 
@@ -42,8 +55,10 @@ never force-push, never close a PR, and never work around branch protection.
 Risky PRs stop at ready-for-review for a human to merge, and the report names the
 exact criterion that held them back: DB schema migrations, deploy and config
 rollouts, ingress config, deploy surfaces, auth and security, machine-to-machine
-contract changes, anything explicitly flagged HUMAN-MERGE, anything with a
-pending human signal, and very large diffs. "It feels big-ish" is not a
+contract changes, destructive infrastructure paths, new cross-service dispatch,
+merge and deploy gates, anything explicitly flagged HUMAN-MERGE, anything with a
+pending human signal, and very large diffs. Where something merges green PRs by
+itself, those PRs get a label at creation so the automation leaves them alone. "It feels big-ish" is not a
 criterion. Either a PR matches a bullet or it merges.
 
 If you would rather it never merged on its own, set `{{AUTO_MERGE}}` to `no`.
@@ -61,8 +76,8 @@ grep -nE '\{\{[A-Z][A-Z_]*\**\}\}' SKILL.md   # must print nothing before you in
 with live placeholders sends the agent chasing comment markers and commands that
 do not exist, which is worse than no skill.
 
-Two whole sections are optional and should be **deleted, not guessed at**, if
-they do not apply to you:
+These sections are optional and should be **deleted, not guessed at**, if they
+do not apply to you:
 
 - **Step 5, the automated review.** Delete it if no bot reviews your PRs. Do not
   leave a plausible-looking reviewer in place, because an agent that invents a
@@ -72,14 +87,18 @@ they do not apply to you:
   where the tooling does not: automatic issue closing needs the PR-to-issue and
   issue-to-PR links to *both* exist, and in practice only one of them ever gets
   done.
+- **"A PR a person merges carries the label from its first second".** Delete it
+  if nothing in your setup merges a green PR by itself.
+- **"Before merging: the changelog line".** Delete it, with its step 7 bullet,
+  if you keep no changelog.
 
 [`EXAMPLE-CONFIG.md`](EXAMPLE-CONFIG.md) shows a filled-in configuration for a
 small team using the Claude Code GitHub Action as the reviewer and Linear as the
 tracker.
 
-### The three things most worth keeping
+### The things most worth keeping
 
-Most of this skill is ordinary `gh` plumbing. Three parts came from being burned,
+Most of this skill is ordinary `gh` plumbing. These parts came from being burned,
 and they are the reason it exists in this shape:
 
 1. **Un-draft before waiting for the review, not after.** The review skips drafts
@@ -93,6 +112,12 @@ and they are the reason it exists in this shape:
    can break the default branch together. Whoever merged last owns that red
    build, and this skill makes the agent watch for it instead of walking away at
    merge time.
+4. **A reply is not a resolve.** Answering a review finding leaves its thread
+   open, and anything that requires conversation resolution keeps the PR from
+   merging. We once found nearly every open PR in a repo held green that way.
+5. **When a merge queue turns a PR away, answer with a push.** Re-running the PR's
+   own old CI replays the old base, so it passes, the PR goes back in, and the
+   queue fails it again. One PR went round that loop six times in a day.
 
 ## Install
 

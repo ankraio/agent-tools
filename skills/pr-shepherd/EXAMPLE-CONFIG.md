@@ -30,6 +30,10 @@ everywhere it appears. Most of them occur more than once.
 | `{{SIZE_LIMIT_LINES}}` | `1500` |
 | `{{SIZE_LIMIT_FILES}}` | `50` |
 | `{{LOCAL_GATE_RULE}}` | *(none, so delete that bullet)* |
+| `{{HUMAN_MERGE_LABEL}}` | *(nothing merges by itself, so delete that subsection)* |
+| `{{GENERATED_FILES}}` | `openapi\.json$\|schema\.graphql$` |
+| `{{CHANGELOG_REPOS}}` | `api, web` |
+| `{{CHANGELOG_FILE}}` | `CHANGELOG.md` under `## Unreleased` |
 | `{{TRACKER_LINK_CMD}}` | `linear comment <issue-id> "PR: https://github.com/acme-inc/<repo>/pull/<n>"` |
 | `{{TRACKER_CITE_RULE}}` | `Fixes:` |
 
