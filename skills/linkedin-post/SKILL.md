@@ -17,7 +17,7 @@ description: Write, review, and post-mortem {{COMPANY}}'s technical LinkedIn pos
 | --- | --- | --- |
 | `{{COMPANY}}` | The company the posts are for, as readers know it | `Acme Cloud` |
 | `{{PRODUCT}}` | The product a post may mention once. Often the same as `{{COMPANY}}`. | `Acme Deploy` |
-| `{{AUDIENCE}}` | Who reads the posts, as one phrase | `platform engineers, SREs and infra leads who run Kubernetes for other people` |
+| `{{AUDIENCE}}` | Who reads the posts, as one phrase | `infrastructure engineers and SREs who run production systems` |
 | `{{POSITIONS}}` | Where your standing technical positions are written down (what you run, what you have stopped recommending) | `docs/engineering-positions.md` |
 
 **The advice is not audience-neutral.** It was written for, and its reach
