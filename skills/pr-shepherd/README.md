@@ -56,7 +56,7 @@ Risky PRs stop at ready-for-review for a human to merge, and the report names th
 exact criterion that held them back: DB schema migrations, deploy and config
 rollouts, ingress config, deploy surfaces, auth and security, machine-to-machine
 contract changes, destructive infrastructure paths, new cross-service dispatch,
-merge and deploy gates, anything explicitly flagged HUMAN-MERGE, anything with a
+merge and deploy gates, anything explicitly flagged for a person to merge, anything with a
 pending human signal, and very large diffs. Where something merges green PRs by
 itself, those PRs get a label at creation so the automation leaves them alone. "It feels big-ish" is not a
 criterion. Either a PR matches a bullet or it merges.
@@ -84,7 +84,7 @@ do not apply to you:
   review is worse than one that has none.
 - **"Before merging: record the PR on the issue".** Delete it if you have no
   issue tracker, or swap the commands for yours. The lesson generalises even
-  where the tooling does not: automatic issue closing needs the PR-to-issue and
+  where the tooling does not. Automatic issue closing needs the PR-to-issue and
   issue-to-PR links to *both* exist, and in practice only one of them ever gets
   done.
 - **"A PR a person merges carries the label from its first second".** Delete it

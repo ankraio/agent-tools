@@ -22,7 +22,7 @@ everywhere it appears. Most of them occur more than once.
 | `{{CI_DIAGNOSIS_MARKER}}` | *(none, so delete that bullet in step 3)* |
 | `{{REVIEW_MENTION}}` | `@claude` |
 | `{{REVIEW_WAIT_MINUTES}}` | `10` |
-| `{{REVIEWED_COMMIT_FOOTER}}` | `Reviewed commit <sha>` |
+| `{{REVIEWED_COMMIT_FOOTER}}` | `Reviewed at <sha>` |
 | `{{CI_ALERT_CHANNEL}}` | `#eng-ci` |
 | `{{MIGRATION_DIRS}}` | `db/migrations/` |
 | `{{MIGRATION_MERGE_CMD}}` | `just db-merge-heads` |
@@ -61,7 +61,7 @@ the report, and do not call it a clean review.
 
 **Upserted or not.** The skill assumes one summary comment edited in place,
 because polling for a *new* comment after a push then waits forever. If your
-reviewer posts a fresh comment per run instead, invert that: take the newest
+reviewer posts a fresh comment per run instead, invert that. Take the newest
 comment by `created_at` and drop the "re-fetch the same id" paragraph. Check
 which one you have before trusting either. It is a one-line difference in the
 skill and a wait-forever bug if you get it backwards.

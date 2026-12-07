@@ -1,6 +1,6 @@
 ---
 name: pr-shepherd
-description: Drive a just-created or just-updated PR to ready-for-review, and merge it when it is safe to. Use IMMEDIATELY after creating a PR (gh pr create) or after pushing new commits to an open PR in any {{GITHUB_ORG}} repo. Watches CI to green (acting on the first failed check), resolves merge conflicts (running the tests a merge of the default branch brought in before pushing it), addresses every finding from the automated reviewer ({{REVIEW_BOT_LOGIN}}) by fixing it or replying why not and then resolves each answered thread, un-drafts the PR early (because the reviewer skips drafts), settles the PR's changelog line, and merges by default once everything is green, through the merge queue on a repository that has one. Only genuinely risky PRs (schema migrations, deploy and config rollouts, ingress, auth and security, destructive infrastructure paths, merge and deploy gates, very large diffs) stop at ready-for-review for a human. Also use when asked to "babysit", "shepherd", or "get the PR green / ready / merged", when a PR left the merge queue without merging, and BEFORE opening a PR on top of another open PR's branch, because stacks are capped at two levels and every PR a change needs first goes on a `Depends-on:` line.
+description: Drive a just-created or just-updated PR to ready-for-review, and merge it when it is safe to. Use IMMEDIATELY after creating a PR (gh pr create) or after pushing new commits to an open PR in any {{GITHUB_ORG}} repo ({{REPOS}}). Watches CI to green (acting on the first failed check), resolves merge conflicts (running the tests a merge of the default branch brought in before pushing it), addresses every finding from the automated reviewer ({{REVIEW_BOT_LOGIN}}) by fixing it or replying why not and then resolves each answered thread, un-drafts the PR early (because the reviewer skips drafts), settles the PR's changelog line, and merges by default once everything is green, through the merge queue on a repository that has one. Only genuinely risky PRs (schema migrations, deploy and config rollouts, ingress, auth and security, destructive infrastructure paths, merge and deploy gates, very large diffs) stop at ready-for-review for a human. Also use when asked to "babysit", "shepherd", or "get the PR green / ready / merged", when a PR left the merge queue without merging, and BEFORE opening a PR on top of another open PR's branch, because stacks are capped at two levels and every PR a change needs first goes on a `Depends-on:` line.
 ---
 
 # PR shepherd
@@ -23,12 +23,12 @@ description: Drive a just-created or just-updated PR to ready-for-review, and me
 | `{{MERGE_METHOD}}` | `--squash`, `--merge` or `--rebase` | `--squash` |
 | `{{AUTO_MERGE}}` | `yes` to merge by default, `no` to always stop at ready-for-review | `yes` |
 | `{{REVIEW_BOT_LOGIN}}` | Login of the automated reviewer, exactly as GitHub reports it | `claude[bot]` |
-| `{{REVIEW_MARKER}}` | Hidden HTML marker in the review comment body, if it has one | `<!-- ai:review -->` |
-| `{{REVIEW_UNAVAILABLE_MARKER}}` | Marker the reviewer posts when it gave up, if it has one | `<!-- ai:review-unavailable -->` |
-| `{{CI_DIAGNOSIS_MARKER}}` | Marker for an automated failed-workflow diagnosis, if you have one | `<!-- ai:actions -->` |
+| `{{REVIEW_MARKER}}` | Hidden HTML marker in the review comment body, if it has one | `<!-- my-reviewer:summary -->` |
+| `{{REVIEW_UNAVAILABLE_MARKER}}` | Marker the reviewer posts when it gave up, if it has one | `<!-- my-reviewer:gave-up -->` |
+| `{{CI_DIAGNOSIS_MARKER}}` | Marker for an automated failed-workflow diagnosis, if you have one | `<!-- my-reviewer:ci-diagnosis -->` |
 | `{{REVIEW_MENTION}}` | Mention keyword that makes the reviewer answer a reply | `@claude` |
 | `{{REVIEW_WAIT_MINUTES}}` | How long to wait for a review before proceeding without one | `20` |
-| `{{REVIEWED_COMMIT_FOOTER}}` | The line in the review that names the commit it read | `Reviewed commit <sha>` |
+| `{{REVIEWED_COMMIT_FOOTER}}` | The line in the review that names the commit it read | `Reviewed at <sha>` |
 | `{{CI_ALERT_CHANNEL}}` | Where default-branch CI failures are announced | `#ci-alerts` |
 | `{{MIGRATION_DIRS}}` | Paths that hold DB migrations | `db/migrations/`, `alembic/` |
 | `{{MIGRATION_MERGE_CMD}}` | How your migration tool resolves two heads, if it can | `alembic merge -m "..." <head> <head>` |
@@ -46,7 +46,7 @@ If you have **no automated reviewer**, delete step 5 and the fourth exit
 condition. If you have **no issue tracker link step**, delete "Before merging:
 record the PR on the issue". If **nothing merges a green PR by itself** (no
 auto-merge bot, no queue that admits pull requests on its own), delete "A PR a
-person merges carries the label from its first second" in step 0. If you keep
+person merges carries the label from its first second" in "Before opening". If you keep
 **no changelog**, delete "Before merging: the changelog line", the changelog
 bullet in step 7 and the fifth exit condition. Everything else is
 tracker-agnostic and reviewer-agnostic.
@@ -130,7 +130,7 @@ gh pr list -R {{GITHUB_ORG}}/<repo> --state open --limit 300 \
 ```
 
 It prints the level the new PR would have and the open PRs under it, top to
-bottom (`level 3: #455 <- #454 <- #425`). Fork PRs are left out, because a fork's
+bottom (`level 3: #103 <- #102 <- #101`). Fork PRs are left out, because a fork's
 head names a branch in the fork. If `gh` fails, or the listing comes back with
 300 rows, you do not know the level, so base on the default branch.
 
@@ -148,13 +148,13 @@ head names a branch in the fork. If `gh` fails, or the listing comes back with
 A PR body carries an explicit `Depends-on: {{GITHUB_ORG}}/<repo>#<n>` line for
 **every** PR it needs merged (and deployed) first, one per line, cross-repo
 included. A stacked PR's parent goes on one too, because the base branch alone is
-not the line. Prose ("needs the API change first", "after #240") is not enough.
+not the line. Prose ("needs the API change first", "after #42") is not enough.
 Step 6 reads these lines before merging, and so can any automation you put in
 front of the merge, but neither can read prose.
 
 ```
-Depends-on: {{GITHUB_ORG}}/api#240
-Depends-on: {{GITHUB_ORG}}/worker#212
+Depends-on: {{GITHUB_ORG}}/api#42
+Depends-on: {{GITHUB_ORG}}/worker#17
 ```
 
 Add a missing one by editing the body:
@@ -238,7 +238,7 @@ gh pr view <n> --json number,url,isDraft,mergeable,mergeStateStatus,headRefName,
 A `baseRefName` other than `{{DEFAULT_BRANCH}}` means the PR is stacked, so run
 the stack-depth check from "Before opening" on it.
 
-Order matters: check conflicts **before** interpreting checks. A PR with **zero
+Order matters. Check conflicts **before** interpreting checks. A PR with **zero
 check suites at all** almost always means `mergeable: CONFLICTING`. GitHub cannot
 build the merge ref, so Actions never starts. Fix the conflict (step 2), do not
 conclude "CI is broken", and do not re-create the branch.
@@ -390,7 +390,7 @@ measured case the review turn failed when the backing service rolled
 mid-request, a sweep re-drove it 15 minutes later, and the verdict landed 16
 minutes after the failure, onto a PR this skill had already merged on a "~10
 minutes at the outside" rule. A clean PR was merged unreviewed and the review
-arrived on a closed PR. Hence: wait up to
+arrived on a closed PR. So wait up to
 **~{{REVIEW_WAIT_MINUTES}} minutes from the last push**, checking for *both*
 markers each poll. If you proceed without either, say exactly that in the report
 ("no review and no unavailable notice after N minutes, may still be in flight"),
@@ -636,20 +636,20 @@ opening"):
   teardown or deprovision, a cloud provider delete (servers, networks, load
   balancers, volumes, buckets, DNS records), a cluster reset or data wipe, or
   namespace and volume deletion, and any change to the guards in front of those
-  (delete protection, confirmation gates, circuit breakers). We once had an
-  innocent-looking backup job change tear down several customer environments.
+  (delete protection, confirmation gates, circuit breakers). A change that looks
+  routine, such as a backup job, can still reach one of those paths.
 - **New cross-service dispatch.** A PR that adds a new job kind, trigger, mode or
   payload field that one service sends and another executes. These need a stated
   rollout order. The runner ships and is fully rolled out before the sender is
-  switched on, in a later deploy. We once shipped both halves in one deploy, and
-  the old runner read the new trigger as a stop.
+  switched on, in a later deploy. Ship both halves at once and the old runner
+  may read the new trigger as something else entirely, a stop for instance.
 - **Merge and deploy gates.** Whatever decides whether or when a change merges or
   deploys: merge queue settings and exclusions, branch protection and required
   checks, deploy readiness gates, and the rules in this skill that decide what
   merges by itself. A mistake here merges or ships other people's changes
   unreviewed.
-- **Explicitly flagged for a human.** The PR body or the issue says HUMAN-MERGE
-  or needs sign-off for this specific change (legal copy, pricing, retention
+- **Explicitly flagged for a human.** The PR body or the issue says a person
+  must merge it, or it needs sign-off for this specific change (legal copy, pricing, retention
   numbers).
 - **Human signal pending.** A CHANGES_REQUESTED review, pending requested
   reviewers, or unresolved non-bot comments. Also a review finding you
@@ -683,7 +683,7 @@ your tracker's. The lesson generalises even where the tooling does not.)*
 
 **Required gate, not a nicety.** Automatic issue closing on merge needs the link
 to exist in **both directions**, and in practice exactly one of them gets done. A
-sweep of our tracker once found **263 issues** parked in "in review" whose
+sweep of our tracker once found **a few hundred issues** parked in "in review" whose
 delivering PRs had merged, some of them months earlier, all for want of
 direction 1.
 
@@ -698,7 +698,7 @@ repo, which makes issue closure depend on each person's local setup. Use the URL
 
 **2. The PR must cite the issue** in the **title**, the **branch name**, or a
 dedicated `{{TRACKER_CITE_RULE}}` line in the body. Body prose should *not*
-count, deliberately: PR bodies routinely list follow-up issues they *filed*, and
+count. That is deliberate, because PR bodies routinely list follow-up issues they *filed*, and
 counting prose closes unfinished work. Verify rather than assume:
 
 ```sh
@@ -722,7 +722,7 @@ gh pr edit <n> --body-file /tmp/body.md
 
 **Required gate.** Changelog entries that get written get published. The gap is
 the ones nobody writes, because no step of any PR asks for one. We once counted
-nine changelog entries in a week in which nearly a hundred feature PRs merged,
+a handful of changelog entries in a week in which dozens of feature PRs merged,
 and several whole features shipped with no entry at all. This step asks.
 
 It applies to a PR in a repo listed in `{{CHANGELOG_REPOS}}`. Read the line. It
@@ -735,12 +735,12 @@ gh pr view <n> -R {{GITHUB_ORG}}/<repo> --json body --jq .body | grep -m1 '^Chan
 It has three forms:
 
 ```
-Changelog: https://github.com/{{GITHUB_ORG}}/<docs-repo>/pull/<n>
+Changelog: <URL of the docs PR that carries the entry>
 Changelog: {{CHANGELOG_FILE}}
 Changelog: none (<why>)
 ```
 
-The URL is a separate docs PR that carries the entry. The second form means the
+The first form points at a separate docs PR, wherever your docs live. The second form means the
 entry ships in this PR, and the diff must touch that file
 (`gh pr view <n> --json files`). `none` always gives the reason: nothing a user
 can see, a feature flag that is still off (name the flag), or one step of a
