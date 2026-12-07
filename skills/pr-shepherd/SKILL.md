@@ -39,7 +39,8 @@ description: Drive a just-created or just-updated PR to ready-for-review, and me
 | `{{GENERATED_FILES}}` | Generated files many PRs touch, as a regex alternation | `openapi\.json$\|schema\.graphql$` |
 | `{{CHANGELOG_REPOS}}` | Repos whose PRs carry a `Changelog:` line | `api, web, cli` |
 | `{{CHANGELOG_FILE}}` | Where an entry lives when it ships in the same PR | `CHANGELOG.md` under `## Unreleased` |
-| `{{TRACKER_*}}` | Issue tracker wiring, covered in step 6. Delete the whole block if you have none. | |
+| `{{TRACKER_LINK_CMD}}` | Command that records the PR URL on the issue (step 6). Delete that block if you have no tracker. | `linear comment <issue-id> "PR: <url>"` |
+| `{{TRACKER_CITE_RULE}}` | Label of the PR body line that cites the issue (step 6) | `Fixes:` |
 
 If you have **no automated reviewer**, delete step 5 and the fourth exit
 condition. If you have **no issue tracker link step**, delete "Before merging:
