@@ -78,7 +78,8 @@ Two things are not variables.
 - **Which tools count.** The lint tools and lint script names are the `split(...)`
   lists at the top of `hooks/lint-slot-classify.awk`. Live process detection has
   its own list in `hooks/lint-slot-procs.sh`, and the two should name the same
-  tools. Heavy builds and tests are listed in `hooks/heavy-cmd-classify.awk`. Add
+  tools, except long-running daemons such as `dmypy`, which detection skips on
+  purpose. Heavy builds and tests are listed in `hooks/heavy-cmd-classify.awk`. Add
   a case to `hooks/lint-slot-selftest.sh` or `test.sh` for anything you add.
 - **The stale-lock backstop.** A lint lock older than 15 minutes is treated as
   abandoned. `LOCK_MAX_AGE_MIN` sets it in both `hooks/lint-guard-pre.sh` and
