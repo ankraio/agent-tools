@@ -1,0 +1,50 @@
+# Cross-node network throughput: client Job forced onto a different node
+# than the iperf3 server via required podAntiAffinity.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: iperf3-client
+  namespace: default
+  labels:
+    app.kubernetes.io/name: iperf3-client
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: iperf3-client
+        app.kubernetes.io/part-of: perf-suite
+    spec:
+      restartPolicy: Never
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: iperf3-server
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: iperf3
+          image: networkstatic/iperf3:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              echo "IPERF_NODE $(cat /etc/hostname)"
+              echo "=== TCP forward (pod -> server, 30s) ==="
+              iperf3 -c iperf3-server.default.svc.cluster.local -t 30 -P 4 -J | tee /tmp/fwd.json | grep -E '"bits_per_second"' | tail -2
+              echo "IPERF_FWD_JSON $(cat /tmp/fwd.json | tr -d '\n')"
+              echo "=== TCP reverse (server -> pod, 30s) ==="
+              iperf3 -c iperf3-server.default.svc.cluster.local -t 30 -P 4 -R -J | tee /tmp/rev.json | grep -E '"bits_per_second"' | tail -2
+              echo "IPERF_REV_JSON $(cat /tmp/rev.json | tr -d '\n')"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 64Mi
+            limits:
+              cpu: "2"
+              memory: 128Mi
+      terminationGracePeriodSeconds: 5

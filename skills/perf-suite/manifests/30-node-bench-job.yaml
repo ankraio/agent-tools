@@ -1,0 +1,90 @@
+# Node benchmark: fio (disk) + sysbench (CPU/memory), one pod per worker
+# node via required anti-affinity between the job's own pods. completions
+# and parallelism must equal the number of schedulable workers. run.sh
+# rewrites both from BENCH_NODES (default 2), so set that rather than
+# editing this file.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: node-bench
+  namespace: default
+  labels:
+    app.kubernetes.io/name: node-bench
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  completions: 2
+  parallelism: 2
+  completionMode: Indexed
+  backoffLimit: 2
+  activeDeadlineSeconds: 1200
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: node-bench
+        app.kubernetes.io/part-of: perf-suite
+    spec:
+      restartPolicy: Never
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: node-bench
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: bench
+          image: alpine:3.20
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              apk add --no-cache fio sysbench coreutils > /dev/null 2>&1
+              echo "BENCH_NODE ${NODE_NAME}"
+              cd /scratch
+
+              for prof in "seqwrite write 1M 8" "seqread read 1M 8" "randread randread 4k 16" "randwrite randwrite 4k 16"; do
+                set -- $prof
+                name=$1; rw=$2; bs=$3; depth=$4
+                echo "=== fio: $name (bs=$bs iodepth=$depth, 30s, direct IO) ==="
+                fio --name=$name --rw=$rw --bs=$bs --size=512M --runtime=30 --time_based \
+                    --direct=1 --ioengine=libaio --iodepth=$depth --numjobs=1 --group_reporting \
+                    --output-format=json > /tmp/$name.json
+                echo "FIO_RESULT $name bw_bytes_per_sec=$(sed -n 's/.*"bw_bytes" : \([0-9]*\).*/\1/p' /tmp/$name.json | tr '\n' ',')"
+                echo "FIO_RESULT $name iops=$(sed -n 's/.*"iops" : \([0-9.]*\).*/\1/p' /tmp/$name.json | tr '\n' ',')"
+                echo "FIO_RESULT $name clat_p99_ns=$(sed -n 's/.*"99.000000" : \([0-9]*\).*/\1/p' /tmp/$name.json | tr '\n' ',')"
+                rm -f /scratch/${name}* 2>/dev/null || true
+              done
+
+              echo "=== fio: 4k write + fdatasync each op (etcd profile), 30s ==="
+              fio --name=fsyncwrite --rw=write --bs=4k --size=64M --runtime=30 --time_based \
+                  --fdatasync=1 --ioengine=psync --iodepth=1 --numjobs=1 --group_reporting \
+                  --output-format=json > /tmp/fsyncwrite.json
+              echo "FSYNC_RESULT iops=$(sed -n 's/.*"iops" : \([0-9.]*\).*/\1/p' /tmp/fsyncwrite.json | tr '\n' ',')"
+              echo "FSYNC_RESULT p99s_ns_clat_then_sync=$(sed -n 's/.*"99.000000" : \([0-9]*\).*/\1/p' /tmp/fsyncwrite.json | tr '\n' ',')"
+              rm -f /scratch/fsyncwrite* 2>/dev/null || true
+
+              echo "=== sysbench: CPU (2 threads, 30s) ==="
+              sysbench cpu --threads=2 --time=30 run | grep -E "events per second|total number of events|95th percentile"
+              echo "=== sysbench: memory (2 threads) ==="
+              sysbench memory --threads=2 --memory-total-size=8G run | grep -E "MiB transferred|Total operations|95th percentile"
+              echo "BENCH_DONE"
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          volumeMounts:
+            - name: scratch
+              mountPath: /scratch
+          resources:
+            requests:
+              cpu: "1"
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 2Gi
