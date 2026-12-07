@@ -1,0 +1,165 @@
+# Target workload: podinfo, a production-style demo microservice with
+# health probes, Prometheus metrics, and latency/status simulation endpoints.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: podinfo
+  namespace: default
+  labels:
+    app.kubernetes.io/name: podinfo
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: podinfo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: podinfo
+        app.kubernetes.io/part-of: perf-suite
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9797"
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: podinfo
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: podinfo
+          image: ghcr.io/stefanprodan/podinfo:6.7.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - ./podinfo
+            - --port=9898
+            - --port-metrics=9797
+            - --level=info
+          ports:
+            - name: http
+              containerPort: 9898
+              protocol: TCP
+            - name: http-metrics
+              containerPort: 9797
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 100
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: podinfo
+  namespace: default
+  labels:
+    app.kubernetes.io/name: podinfo
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: podinfo
+  ports:
+    - name: http
+      port: 9898
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: podinfo
+  namespace: default
+  labels:
+    app.kubernetes.io/name: podinfo
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: podinfo
+---
+# iperf3 server for cross-node network throughput testing.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iperf3-server
+  namespace: default
+  labels:
+    app.kubernetes.io/name: iperf3-server
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: iperf3-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: iperf3-server
+        app.kubernetes.io/part-of: perf-suite
+    spec:
+      containers:
+        - name: iperf3
+          image: networkstatic/iperf3:latest
+          args: ["-s"]
+          ports:
+            - name: iperf
+              containerPort: 5201
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 250m
+              memory: 64Mi
+            limits:
+              cpu: "2"
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iperf3-server
+  namespace: default
+  labels:
+    app.kubernetes.io/name: iperf3-server
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: iperf3-server
+  ports:
+    - name: iperf
+      port: 5201
+      targetPort: iperf
+

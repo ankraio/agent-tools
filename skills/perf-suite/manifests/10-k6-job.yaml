@@ -1,0 +1,178 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k6-script
+  namespace: default
+  labels:
+    app.kubernetes.io/name: k6
+    app.kubernetes.io/part-of: perf-suite
+data:
+  loadtest.js: |
+    import http from 'k6/http';
+    import { check } from 'k6';
+    import { Rate } from 'k6/metrics';
+
+    const BASE = __ENV.TARGET_URL || 'http://podinfo.default.svc.cluster.local:9898';
+
+    // NOTE: podinfo's /delay/{s} accepts INTEGER seconds only. /delay/0.2
+    // 404s and silently poisons the error-rate SLO, so the traffic mix
+    // uses /status/200 as its third slice.
+    export const options = {
+      summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
+      thresholds: {
+        'checks': ['rate>0.99'],
+        'http_req_failed': ['rate<0.01'],
+        'http_req_duration{scenario:smoke}': ['p(95)<300'],
+        'http_req_duration{scenario:baseline}': ['p(95)<400', 'p(99)<800'],
+        'http_req_duration{scenario:stress}': ['p(95)<1000'],
+        'http_req_duration{scenario:spike}': ['p(99)<2000'],
+        'dropped_iterations{scenario:baseline}': ['count<10'],
+      },
+      scenarios: {
+        // 1. Smoke: tiny closed-model sanity check.
+        smoke: {
+          executor: 'constant-vus',
+          vus: 2,
+          duration: '30s',
+          gracefulStop: '5s',
+          exec: 'trafficMix',
+          startTime: '0s',
+        },
+        // 2. Baseline: open-model constant arrival rate. Measures latency at
+        //    the expected steady-state request rate, independent of
+        //    response times.
+        baseline: {
+          executor: 'constant-arrival-rate',
+          rate: 50,
+          timeUnit: '1s',
+          duration: '3m',
+          preAllocatedVUs: 30,
+          maxVUs: 100,
+          gracefulStop: '10s',
+          exec: 'trafficMix',
+          startTime: '40s',
+        },
+        // 3. Stress: ramping arrival rate to find the knee of the curve.
+        stress: {
+          executor: 'ramping-arrival-rate',
+          startRate: 50,
+          timeUnit: '1s',
+          preAllocatedVUs: 50,
+          maxVUs: 300,
+          stages: [
+            { target: 100, duration: '1m' },
+            { target: 200, duration: '1m' },
+            { target: 300, duration: '1m' },
+            { target: 300, duration: '30s' },
+            { target: 0, duration: '30s' },
+          ],
+          gracefulStop: '10s',
+          exec: 'trafficMix',
+          startTime: '4m',
+        },
+        // 4. Spike: sudden surge, then recovery.
+        spike: {
+          executor: 'ramping-arrival-rate',
+          startRate: 10,
+          timeUnit: '1s',
+          preAllocatedVUs: 50,
+          maxVUs: 400,
+          stages: [
+            { target: 400, duration: '20s' },
+            { target: 400, duration: '40s' },
+            { target: 10, duration: '20s' },
+          ],
+          gracefulStop: '10s',
+          exec: 'trafficMix',
+          startTime: '8m30s',
+        },
+      },
+    };
+
+    const errorRate = new Rate('app_errors');
+
+    // Weighted realistic traffic mix.
+    export function trafficMix() {
+      const r = Math.random();
+      let res;
+      if (r < 0.7) {
+        res = http.get(`${BASE}/`, { tags: { endpoint: 'root' } });
+      } else if (r < 0.9) {
+        res = http.post(`${BASE}/api/echo`, JSON.stringify({ ts: Date.now(), payload: 'x'.repeat(256) }), {
+          headers: { 'Content-Type': 'application/json' },
+          tags: { endpoint: 'echo' },
+        });
+      } else {
+        res = http.get(`${BASE}/status/200`, { tags: { endpoint: 'status' } });
+      }
+      const ok = check(res, {
+        'status is 2xx': (x) => x.status >= 200 && x.status < 300,
+        'body non-empty': (x) => (x.body ? x.body.length > 0 : false),
+      });
+      errorRate.add(!ok);
+    }
+
+    // Single greppable JSON summary line in the pod logs.
+    export function handleSummary(data) {
+      return {
+        stdout: '\nK6_SUMMARY_JSON ' + JSON.stringify(data) + '\n',
+      };
+    }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-loadtest
+  namespace: default
+  labels:
+    app.kubernetes.io/name: k6
+    app.kubernetes.io/part-of: perf-suite
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1200
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k6
+        app.kubernetes.io/part-of: perf-suite
+    spec:
+      restartPolicy: Never
+      # Keep the load generator off the pods it is measuring (best effort on
+      # small clusters).
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: podinfo
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: k6
+          image: grafana/k6:1.1.0
+          args: ["run", "--no-color", "/scripts/loadtest.js"]
+          env:
+            - name: TARGET_URL
+              value: "http://podinfo.default.svc.cluster.local:9898"
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 500m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: scripts
+          configMap:
+            name: k6-script
